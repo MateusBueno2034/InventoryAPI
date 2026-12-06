@@ -1,0 +1,13 @@
+/target/
+/.env
+/.env.*
+!/.env.example
+/.idea/
+/.vscode/
+*.iml
+*.log
+*.class
+*.db
+/.m2/
+/node_modules/
+.DS_Store
