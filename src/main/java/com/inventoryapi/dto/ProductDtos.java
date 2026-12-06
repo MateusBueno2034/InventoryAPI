@@ -9,6 +9,7 @@ import java.time.Instant;
 public final class ProductDtos {
     private ProductDtos() {}
 
+    @Schema(name = "ProductCreate")
     public record Create(
             @NotBlank @Size(max = 64) @Pattern(regexp = "[A-Za-z0-9][A-Za-z0-9._-]*")
             @Schema(example = "CAD-A5") String sku,
@@ -22,6 +23,7 @@ public final class ProductDtos {
             @NotNull @PositiveOrZero @Schema(example = "10") Integer minimumQuantity,
             @NotNull @PositiveOrZero @Schema(example = "40") Integer initialQuantity) {}
 
+    @Schema(name = "ProductUpdate")
     public record Update(
             @NotBlank @Size(max = 64) @Pattern(regexp = "[A-Za-z0-9][A-Za-z0-9._-]*")
             @Schema(example = "CAD-A5") String sku,
@@ -34,6 +36,7 @@ public final class ProductDtos {
             @Schema(example = "18.90") BigDecimal salePrice,
             @NotNull @PositiveOrZero @Schema(example = "10") Integer minimumQuantity) {}
 
+    @Schema(name = "ProductView")
     public record View(Long id, String sku, String name, String description, Long categoryId,
                        BigDecimal costPrice, BigDecimal salePrice, int quantity, int minimumQuantity,
                        boolean active, Instant createdAt, Instant updatedAt) {
@@ -45,6 +48,7 @@ public final class ProductDtos {
         }
     }
 
+    @Schema(name = "StockSummary")
     public record Summary(long activeProducts, long totalUnits, long lowStockProducts,
                           BigDecimal totalCost, BigDecimal totalSaleValue) {}
 }
