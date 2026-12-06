@@ -160,7 +160,7 @@ Erros usam `application/problem+json`. Campos inválidos recebem `400` e, quando
 
 ## Testes
 
-Com Java 21 e Docker em execução, rode `./mvnw verify` no Linux ou macOS ou `.\mvnw.cmd verify` no Windows. Os testes de integração iniciam um PostgreSQL descartável via Testcontainers. A suíte cobre persistência, concorrência, rollback, duplicidade, validação, filtros, paginação e o contrato REST. Os testes unitários usam Mockito nos repositórios.
+Com Java 21 e Docker em execução, rode `./mvnw verify` no Linux ou macOS ou `.\mvnw.cmd verify` no Windows. Os testes de integração constroem a imagem PostgreSQL atualizada e iniciam um banco descartável via Testcontainers. A suíte cobre persistência, concorrência, rollback, duplicidade, validação, filtros, paginação e o contrato REST. Os testes unitários usam Mockito nos repositórios.
 
 Na verificação da versão 0.1.0, passaram 13 testes, sendo 4 unitários e 9 de integração.
 
@@ -173,31 +173,36 @@ Na verificação da versão 0.1.0, passaram 13 testes, sendo 4 unitários e 9 de
 
 A API é uma demonstração local e funciona sem autenticação. **Mantenha-a fora de redes públicas até implementar autenticação e autorização.** O Compose publica a API apenas no loopback e mantém o banco na rede interna. A imagem da aplicação usa etapas distintas de build e execução e executa com usuário não-root. As credenciais vêm do ambiente, e o Git ignora o `.env`.
 
-### Auditoria de 6 de dezembro de 2026
+### Auditoria da Release v0.1.0 em 6 de dezembro de 2026
 
-O Trivy 0.77.0 analisou as dependências Maven, incluindo as de teste, e as imagens para Linux amd64, sem exclusões por severidade. Os totais correspondem aos achados por pacote.
+O Maven Wrapper e a imagem de compilação usam a distribuição oficial Maven 3.10.2, com verificação SHA-256. A distribuição inclui Guava 33.8.0-jre e corrige o alerta CVE-2026-102554 da antiga Guava 33.6.0. Os testes constroem o mesmo `Dockerfile.postgres` do Compose. A receita aplica as atualizações do Alpine e elimina a dependência de `gosu` iniciando o PostgreSQL como usuário `postgres`. A porta dinâmica necessária ao JDBC nos testes fica no loopback. O PostgreSQL do Compose fica sem porta publicada. [Maven 3.10.2](https://maven.apache.org/docs/3.10.2/release-notes.html) · [Alerta da Guava](https://github.com/advisories/GHSA-xxph-c9ww-hj94)
 
-| Escopo | Críticos | Altos | Médios | Baixos | Indeterminados |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 138 dependências Java no SBOM Maven | 0 | 0 | 0 | 0 | 0 |
-| Imagem de execução da API | 0 | 0 | 133 | 12 | 0 |
-| Imagem PostgreSQL do Compose | 0 | 0 | 0 | 0 | 0 |
-| Etapa de compilação | 0 | 1 | 213 | 12 | 0 |
-| Imagem PostgreSQL oficial usada como base e nos testes descartáveis | 1 | 39 | 44 | 16 | 1 |
+O Trivy 0.77.0 analisou as imagens Linux amd64 e o SBOM Maven, com dependências de teste incluídas. A reavaliação da antiga imagem da API confirmou 133 registros médios e 12 baixos, principalmente nos pacotes Ubuntu de criptografia, libc e bibliotecas de sistema, além de um registro médio em `pebble`. Bibliotecas de TLS e libc podem participar da execução do Java. A troca para o Temurin oficial em Alpine, com atualização dos pacotes, substituiu esses componentes e preservou o Java 21. A imagem final da API foi validada com requisições reais às 13 operações do OpenAPI.
 
-A imagem PostgreSQL do Compose atualiza os pacotes Alpine e inicia como `postgres`. Isso permitiu remover o binário auxiliar `gosu`, que concentrava o achado crítico e 25 dos altos da imagem base. O alerta alto residual da etapa de compilação, CVE-2026-102554, vem da Guava 33.6.0 empacotada pelo Apache Maven e diz respeito à desserialização nativa de Java. O runtime copia apenas o JAR da aplicação e conserva sua própria base de execução. [Alerta da Guava](https://github.com/advisories/GHSA-xxph-c9ww-hj94) · [Alerta da biblioteca Go do gosu](https://pkg.go.dev/vuln/GO-2026-4337)
+| Escopo verificado | Críticos | Altos | Médios | Baixos |
+| --- | ---: | ---: | ---: | ---: |
+| 138 dependências Java declaradas no SBOM Maven | 0 | 0 | 0 | 0 |
+| Imagem de execução da API | 0 | 0 | 0 | 0 |
+| Imagem da etapa de compilação | 0 | 0 | 0 | 0 |
+| Imagem PostgreSQL do Compose | 0 | 0 | 0 | 0 |
+| Imagem PostgreSQL construída pelo Testcontainers | 0 | 0 | 0 | 0 |
 
-Para repetir a auditoria com Maven Wrapper, Docker e Trivy instalados, execute no Linux ou substitua `./mvnw` por `.\mvnw.cmd` no PowerShell.
+O scan da imagem de compilação sinalizou três possíveis segredos de severidade alta. Os três trechos são exemplos comentados no `settings.xml` original da distribuição Maven, conferidos contra o arquivo upstream. Os alertas foram mantidos no resultado. O Trivy apontou também dois avisos baixos de ausência de `HEALTHCHECK` nos Dockerfiles. O Compose verifica o PostgreSQL com `pg_isready`, e a prontidão HTTP da API foi verificada durante a validação da Release. Um processo iniciado diretamente com `docker run` depende de uma verificação externa de prontidão.
+
+A auditoria de licenças apontou componentes sob licenças recíprocas, alternativas e licenças de sistema que o scanner não classificou. A avaliação distingue essa classificação de vulnerabilidades. As imagens são construídas localmente e os componentes fornecidos pelas imagens-base conservam seus metadados. A Release contém o código-fonte e os avisos de terceiros mantidos no repositório.
+
+A API recebe dados de estoque e não solicita dados pessoais. As descrições e observações aceitam texto livre e ficam armazenadas no PostgreSQL. Use dados fictícios e evite inserir informações pessoais nesses campos. Processos locais com acesso ao loopback podem chamar a API, e quem controla o Docker pode acessar os volumes e as variáveis dos containers. Logs de diagnóstico podem conter identificadores comerciais. O Git ignora o `.env`, as capturas contêm dados fictícios e a auditoria de segredos incluiu a árvore de trabalho e o histórico Git.
+
+Para reproduzir a auditoria, use Maven Wrapper, Docker e Trivy. Em sistemas Unix, use `./mvnw` com `unzip` disponível para verificar a distribuição ZIP. No PowerShell, use `.\mvnw.cmd`. Configure o `.env` antes de executar `docker compose build`.
 
 ~~~sh
 ./mvnw -DincludeTestScope=true -DoutputName=inventoryapi-sbom org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeBom
 trivy sbom --scanners vuln target/inventoryapi-sbom.json
 docker compose build
 docker build --target build -t inventoryapi-build:audit .
-trivy image --scanners vuln inventoryapi:0.1.0
-trivy image --scanners vuln inventoryapi-postgres:18.7
-trivy image --scanners vuln inventoryapi-build:audit
-trivy image --scanners vuln postgres:18.7-alpine3.24
+trivy image --scanners vuln,secret,license inventoryapi:0.1.0
+trivy image --scanners vuln,secret,license inventoryapi-postgres:18.7
+trivy image --scanners vuln,secret,license inventoryapi-build:audit
 ~~~
 
 ### Limitações
@@ -206,6 +211,6 @@ A versão 0.1.0 opera com um estoque, preços com duas casas decimais e uma moed
 
 ## Licença e autor
 
-Licença [MIT](LICENSE) © 2026 Mateus Henrique Bueno de Carvalho.
+O código do InventoryAPI é distribuído sob a licença [MIT](LICENSE) © 2026 Mateus Henrique Bueno de Carvalho. Os scripts do Maven Wrapper conservam a [licença Apache 2.0](LICENSES/Apache-2.0.txt) e o [aviso da ASF](LICENSES/Maven-Wrapper-NOTICE.txt). O SBOM registrou licenças declaradas para as 138 dependências, incluindo as alternativas EPL 2.0 e LGPL 2.1 do Logback e as licenças Jakarta com exceção de classpath. O build conserva os JARs de terceiros e a Release distribui os arquivos-fonte do repositório. [Licença do Logback](https://logback.qos.ch/license.html)
 
 **Mateus Henrique Bueno de Carvalho** é estudante de Engenharia de Software na UniEVANGÉLICA. [GitHub](https://github.com/MateusBueno2034) · [Portfólio](https://mateusbueno2034.github.io/mateus-portfolio/)

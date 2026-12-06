@@ -3,6 +3,10 @@ package com.inventoryapi;
 import com.inventoryapi.dto.MovementDtos;
 import com.inventoryapi.entity.MovementType;
 import com.inventoryapi.service.StockService;
+import com.github.dockerjava.api.model.ExposedPort;
+import com.github.dockerjava.api.model.PortBinding;
+import com.github.dockerjava.api.model.Ports;
+import java.nio.file.Path;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -21,7 +25,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.images.builder.ImageFromDockerfile;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.utility.DockerImageName;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -33,7 +39,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Testcontainers
 class InventoryApiTest {
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.7-alpine3.24");
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(postgresImage())
+            .withCreateContainerCmdModifier(command -> command.getHostConfig().withPortBindings(
+                    new PortBinding(Ports.Binding.bindIp("127.0.0.1"), ExposedPort.tcp(5432))));
+
+    private static DockerImageName postgresImage() {
+        String image = new ImageFromDockerfile()
+                .withFileFromPath("Dockerfile", Path.of("Dockerfile.postgres"))
+                .get();
+        return DockerImageName.parse(image).asCompatibleSubstituteFor("postgres");
+    }
 
     @DynamicPropertySource
     static void datasource(DynamicPropertyRegistry registry) {
