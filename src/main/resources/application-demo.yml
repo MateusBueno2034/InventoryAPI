@@ -1,0 +1,5 @@
+spring:
+  flyway:
+    locations: classpath:db/migration,classpath:db/demo
+    # Demo migrations are optional when this same local database is opened in the default profile.
+    ignore-migration-patterns: "*:future"
