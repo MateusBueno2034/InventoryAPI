@@ -195,7 +195,13 @@ class InventoryApiTest {
     void openApiExposesOperations() throws Exception {
         mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.info.version").value("0.1.0"))
-                .andExpect(jsonPath("$.paths['/api/products/{productId}/movements'].post.responses['409']").exists());
+                .andExpect(jsonPath("$.paths['/api/products/{productId}/movements'].post.responses['409']").exists())
+                .andExpect(jsonPath("$.components.schemas.MovementCreate.properties.type").exists())
+                .andExpect(jsonPath("$.components.schemas.ProductCreate.properties.initialQuantity").exists())
+                .andExpect(jsonPath("$.components.schemas.CategoryCreate.properties.name").exists())
+                .andExpect(jsonPath("$.components.schemas.MovementView.properties.previousBalance").exists())
+                .andExpect(jsonPath("$.components.schemas.ProductView.properties.sku").exists())
+                .andExpect(jsonPath("$.components.schemas.CategoryView.properties.description").exists());
     }
 
     private long createCategory() throws Exception {

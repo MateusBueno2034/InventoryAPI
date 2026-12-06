@@ -9,6 +9,7 @@ import java.time.Instant;
 public final class MovementDtos {
     private MovementDtos() {}
 
+    @Schema(name = "MovementCreate")
     public record Create(
             @NotNull @Schema(example = "ENTRY") MovementType type,
             @NotNull @PositiveOrZero
@@ -16,6 +17,7 @@ public final class MovementDtos {
             Integer quantity,
             @Size(max = 500) @Schema(example = "Reposição do estoque") String note) {}
 
+    @Schema(name = "MovementView")
     public record View(Long id, Long productId, MovementType type, int quantity,
                        int previousBalance, int newBalance, String note, Instant occurredAt) {
         public static View from(StockMovement movement) {
